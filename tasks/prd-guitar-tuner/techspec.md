@@ -70,6 +70,17 @@ interface UsePitchDetectorReturn {
 - `AnalyserNode.fftSize = 2048` (2048-sample Float32Array buffer)
 - One `AudioContext` instance per session (created on user gesture to satisfy browser autoplay policy)
 
+### Re-render Architecture
+
+The RAF loop fires at ~60 fps. Calling `setState` every frame would cause 60 React re-renders per second, burning CPU and causing jank on low-end mobile. The following constraints prevent this:
+
+- **Ref for raw audio data:** The Float32Array analyser buffer and the raw `pitchy` output live in a `useRef` — never in state. React never sees them.
+- **Threshold-gated state updates:** `setState` is called only when the smoothed result crosses a meaningful threshold — note name changes, or cents deviation changes by more than 1 cent. Stable readings produce no React re-renders.
+- **Motion value bypass:** The Framer Motion `useMotionValue` for the arc position is updated directly inside the RAF loop (`arcMotionValue.set(newCents)`), bypassing React's render cycle entirely for the animation path. Only the `note` / `frequency` / `inTune` change triggers a React state update.
+- **`React.memo` on all leaf components:** `NoteDisplay`, `CentsArc`, and `FrequencyDisplay` must be wrapped in `React.memo`. They receive primitive props; memoization prevents cascade re-renders when only `micState` changes in a parent.
+- **`startTransition` for display updates:** Wrap `setResult(...)` calls in `startTransition` — note/frequency updates are non-urgent and should not block input response (e.g. the mic stop button).
+- **Functional `setState` for mic state machine:** All `micState` transitions use the functional form (`prev => nextState`) to avoid stale closure bugs in async permission flows.
+
 ### API Endpoints
 
 None. The app is a fully static SPA with no server communication.
@@ -91,6 +102,33 @@ None. The app is a fully static SPA with no server communication.
 - `motion.path` / `motion.g` on SVG elements for declarative animation.
 - `animate` prop on `NoteDisplay` triggers the glow keyframe sequence when `inTune` transitions to `true`.
 - All spring and keyframe animations are disabled when `prefers-reduced-motion` is set (use `useReducedMotion()` hook from Framer Motion).
+- **SVG transform safety:** Apply `transform-box: fill-box` and `transform-origin: center` to the animated `<g>` wrapper inside `CentsArc`. Without this, SVG transforms behave differently in Safari — coordinates are relative to the viewport, not the element, causing visual drift.
+- **Animation duration bounds:** The arc spring should feel settled within 150–300 ms at rest; glow pulse keyframes should complete in 200–300 ms. Never exceed 400 ms for any single transition — beyond that, the UI feels sluggish on mobile.
+- **Interruptibility:** All Framer Motion spring animations are inherently interruptible (the spring blends from current velocity). Do not gate new values with `setTimeout` or debounce — always let the latest pitch value drive the motion value immediately so rapid pitch changes track in real time.
+- **Animate only `transform` and `opacity`:** Never animate `width`, `height`, `top`, or `left` on any element — these trigger layout reflow. The arc indicator must move via `strokeDashoffset` or SVG path transform, not via geometric property changes.
+
+### CSS & Layout Constraints
+
+These requirements emerged from web interface guidelines and mobile UX standards and must be enforced at implementation time:
+
+| Constraint | Rule | Reason |
+|---|---|---|
+| Root layout height | Use `min-h-dvh` (not `100vh`) | `100vh` overflows on mobile Safari when the browser toolbar is visible, cutting off the bottom of the single-screen layout |
+| Safe area insets | Add `padding-bottom: env(safe-area-inset-bottom)` to the root container | Prevents the frequency display from sitting behind the iOS gesture bar / Android nav bar on devices without a physical home button |
+| Mic button touch target | Min 44 × 44 px; add `touch-action: manipulation` | Meets Apple HIG / WCAG touch target requirement; eliminates 300 ms tap delay on mobile browsers without a polyfill |
+| Frequency display typography | `font-variant-numeric: tabular-nums` on `FrequencyDisplay` | Hz digits change on every frame. Without tabular numerals, the element width oscillates as digit widths vary, causing visible layout jitter |
+| Semantic color tokens | Define CSS custom properties: `--color-accent`, `--color-in-tune`, `--color-surface`, `--color-text-primary`, `--color-text-muted` | Prevents raw hex values from being scattered across components; required for WCAG contrast audits and future theming |
+| Scroll lock | `overscroll-behavior: contain` on the root | Prevents pull-to-refresh triggering on mobile when the user interacts with the arc area |
+
+### Accessibility Implementation Details
+
+The following requirements supplement the WCAG 2.1 AA mandate with concrete implementation guidance:
+
+- **Live regions:** Wrap the note name and frequency readout in a `<div role="status" aria-live="polite" aria-atomic="true">`. Screen readers will announce note changes without stealing focus. Without this, blind users get no feedback from the tuner.
+- **Mic button label:** The start/stop button must carry `aria-label="Start tuner"` / `aria-label="Stop tuner"` (toggled with mic state) and `aria-pressed` to convey the active state. Icon-only buttons without `aria-label` are a WCAG 2.1 failure (criterion 4.1.2).
+- **Decorative SVG:** The `CentsArc` SVG element must have `aria-hidden="true"` — its information is already conveyed numerically by the live region. Exposing it to screen readers adds noise with no benefit.
+- **Focus on error:** When mic permission is denied, focus must move to the error message container (`role="alert"`) automatically so keyboard/screen reader users are not left on a now-invisible start button.
+- **CSS `prefers-reduced-motion` fallback:** In addition to the Framer Motion `useReducedMotion()` guard, add a global CSS rule `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }` as a belt-and-suspenders safety net for any non-Framer-Motion transitions.
 
 ## Testing Approach
 
@@ -180,11 +218,14 @@ No server-side observability is applicable. Browser-side diagnostic concerns:
 
 ### Standards Compliance
 
-No project skills were found in `.claude/skills/`. The following external standards apply per the PRD:
+The following external standards and project skill guidelines apply:
 
 - **WCAG 2.1 Level AA** — contrast ratio ≥ 4.5:1, keyboard navigation, ARIA labels, `prefers-reduced-motion` support.
 - **Web Audio API secure context** — app must be served over HTTPS or localhost.
 - **Browser targets** — latest 2 major versions of Chrome, Firefox, and Safari (desktop + mobile).
+- **ui-ux-pro-max skill** — animation duration 150–300 ms, spring physics, `touch-action: manipulation`, `min-h-dvh`, safe area insets, `font-variant-numeric: tabular-nums`, semantic color tokens. See "CSS & Layout Constraints" and "Accessibility Implementation Details" sections above.
+- **vercel-react-best-practices skill** — `useRef` for transient RAF values, threshold-gated `setState`, `React.memo` on leaf components, `startTransition` for non-urgent display updates, functional `setState` for state machine. See "Re-render Architecture" section above.
+- **web-interface-guidelines skill** — `aria-live="polite"` on display regions, `aria-label` on icon-only mic button, `aria-hidden` on decorative SVG, `transform-box: fill-box` on SVG animated elements, global `prefers-reduced-motion` CSS fallback. See "Accessibility Implementation Details" section above.
 
 ### Relevant and Dependent Files
 
