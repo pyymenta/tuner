@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+
+/* ─── Semantic color tokens ─────────────────────────────────────────────── */
+:root {
+  --color-surface: #0a0a0f;
+  --color-accent: #00d4ff;
+  --color-in-tune: #00ff88;
+  --color-text-primary: #f0f0f5;
+  --color-text-muted: #6b6b80;
+}
+
+/* ─── Global reset / base ───────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100dvh;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ─── Reduced-motion kill-switch (belt-and-suspenders) ─────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
