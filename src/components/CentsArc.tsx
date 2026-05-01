@@ -1,90 +1,51 @@
 import { memo } from 'react'
+import { motion, useSpring, useTransform, useReducedMotion, type MotionValue } from 'framer-motion'
 
 interface CentsArcProps {
-  cents: number // -50 to +50; values outside range are clamped
+  centsMotionValue: MotionValue<number>
+  inTune: boolean
 }
 
-// ─── Arc geometry constants ────────────────────────────────────────────────────
+// ─── Arc geometry constants ───────────────────────────────────────────────────
 // viewBox: 0 0 200 110 — semicircle with padding
-// Radius: 80 px, centered at (100, 100)
-// Arc spans 180° from left (270° – 90°) in SVG coords, i.e. left to right
+// Radius: 80 px, center at (100, 100)
+// Arc spans 180° from left (20,100) to right (180,100), clockwise
 const R = 80
 const CX = 100
 const CY = 100
-const TOTAL_LENGTH = Math.PI * R // ~251.3 px — length of a semicircle
+const TOTAL_LENGTH = Math.PI * R // ≈ 251.3 px
+const HALF_LEN = TOTAL_LENGTH / 2 // ≈ 125.66 px
 
-function computeDash(cents: number) {
-  const clamped = Math.max(-50, Math.min(50, cents))
-  // fraction from 0 (center) to 0.5 (full half arc)
-  const fraction = Math.abs(clamped) / 50
+const SPRING_CONFIG = { stiffness: 300, damping: 30 }
 
-  // fillLength goes from center outward (half the total arc = max fill)
-  const fillLength = (TOTAL_LENGTH / 2) * fraction
+// Semicircle path: left endpoint → right endpoint, large-arc clockwise
+const PATH_D = `M ${CX - R},${CY} A ${R},${R} 0 0,1 ${CX + R},${CY}`
 
-  return { fillLength, clamped }
-}
+export const CentsArc = memo(function CentsArc({ centsMotionValue, inTune }: CentsArcProps) {
+  const shouldReduceMotion = useReducedMotion()
 
-/**
- * Placeholder SVG semicircle arc showing cents deviation.
- * Full Framer Motion spring is wired in Task 06.
- *
- * Strategy: two overlapping arcs share the track.
- *   - Track arc: full semicircle, muted color
- *   - Fill arc (left or right half): accent color, length proportional to |cents|
- *
- * The semicircle path runs left→right:
- *   start = (CX - R, CY) = (20, 100)
- *   end   = (CX + R, CY) = (180, 100)
- * using a large-arc, clockwise sweep.
- */
-export const CentsArc = memo(function CentsArc({ cents }: CentsArcProps) {
-  const { fillLength, clamped } = computeDash(cents)
-  const isSharp = clamped >= 0
+  // Always create spring; bypass it when reduced motion is preferred
+  const centsSpring = useSpring(centsMotionValue, SPRING_CONFIG)
+  const effectiveCents = shouldReduceMotion ? centsMotionValue : centsSpring
 
-  // The SVG arc path: a semicircle from left endpoint to right endpoint
-  const pathD = `M ${CX - R},${CY} A ${R},${R} 0 0,1 ${CX + R},${CY}`
+  // strokeDashoffset: positions fill start
+  //   Sharp (c > 0): dash starts at center → fills rightward; offset = -HALF_LEN (constant)
+  //   Flat  (c < 0): dash ends at center → fills leftward; offset = -(HALF_LEN - fillLen)
+  //   At c = 0: both cases give -HALF_LEN, fill length = 0 → invisible
+  const strokeDashoffset = useTransform(effectiveCents, (c: number) => {
+    const clamped = Math.max(-50, Math.min(50, c))
+    const fillLen = HALF_LEN * (Math.abs(clamped) / 50)
+    return clamped >= 0 ? -HALF_LEN : -(HALF_LEN - fillLen)
+  })
 
-  // Track (background) arc: full semicircle
-  const trackStyle = {
-    stroke: 'var(--color-text-muted)',
-    strokeWidth: 4,
-    strokeLinecap: 'round' as const,
-    fill: 'none',
-    opacity: 0.3,
-  }
+  const strokeDasharray = useTransform(effectiveCents, (c: number) => {
+    const clamped = Math.max(-50, Math.min(50, c))
+    const fillLen = HALF_LEN * (Math.abs(clamped) / 50)
+    // gap larger than total arc ensures no wrap-around
+    return `${fillLen} ${TOTAL_LENGTH + 1}`
+  })
 
-  // Fill arc offset and dash calculation.
-  // The arc path starts at the LEFT endpoint and progresses RIGHT.
-  // For sharp (positive): fill starts from center going right
-  //   → strokeDashoffset shifts the dash start to the center of the arc
-  // For flat (negative): fill starts from center going left
-  //   → we draw from the LEFT endpoint, offset by (halfLen - fillLen)
-  const halfLen = TOTAL_LENGTH / 2
-
-  // Build dasharray/dashoffset for the fill arc
-  let fillDasharray: string
-  let fillDashoffset: number
-
-  if (isSharp) {
-    // Fill the RIGHT half: dash starts at center, length = fillLength
-    // dasharray: fillLength + gap; offset places dash start at center
-    fillDasharray = `${fillLength} ${TOTAL_LENGTH}`
-    fillDashoffset = -halfLen // negative offset → start from center going right
-  } else {
-    // Fill the LEFT half: dash ends at center, starting from left
-    const startOffset = halfLen - fillLength
-    fillDasharray = `${fillLength} ${TOTAL_LENGTH}`
-    fillDashoffset = -startOffset
-  }
-
-  const fillStyle = {
-    stroke: 'var(--color-accent)',
-    strokeWidth: 5,
-    strokeLinecap: 'round' as const,
-    fill: 'none',
-    strokeDasharray: fillDasharray,
-    strokeDashoffset: fillDashoffset,
-  }
+  const arcColor = inTune ? 'var(--color-in-tune)' : 'var(--color-accent)'
 
   return (
     <svg
@@ -94,13 +55,31 @@ export const CentsArc = memo(function CentsArc({ cents }: CentsArcProps) {
       aria-hidden="true"
       style={{ overflow: 'visible' }}
     >
-      {/* Track arc */}
-      <path d={pathD} {...trackStyle} />
+      {/* Track arc: full semicircle, muted background */}
+      <path
+        d={PATH_D}
+        stroke="var(--color-text-muted)"
+        strokeWidth={4}
+        strokeLinecap="round"
+        fill="none"
+        opacity={0.3}
+      />
 
-      {/* Fill arc */}
-      {fillLength > 0 && <path d={pathD} {...fillStyle} />}
+      {/* Animated fill arc: driven by spring-smoothed cents */}
+      <motion.path
+        d={PATH_D}
+        strokeWidth={5}
+        strokeLinecap="round"
+        fill="none"
+        animate={{ stroke: arcColor }}
+        transition={{ duration: 0.15 }}
+        style={{
+          strokeDashoffset,
+          strokeDasharray,
+        }}
+      />
 
-      {/* Center tick mark */}
+      {/* Center tick mark at 0 cents */}
       <line
         x1={CX}
         y1={CY - R - 8}
@@ -111,7 +90,7 @@ export const CentsArc = memo(function CentsArc({ cents }: CentsArcProps) {
         opacity={0.6}
       />
 
-      {/* Animated group wrapper — ready for Task 06 */}
+      {/* Animated group wrapper: transform-box fix for Safari */}
       <g style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
     </svg>
   )

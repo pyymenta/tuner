@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, startTransition } from 'react'
 import { PitchDetector } from 'pitchy'
+import { type MotionValue } from 'framer-motion'
 import { frequencyToNoteAndCents } from '../utils/pitchUtils'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -34,7 +35,9 @@ const SILENT_RESULT: PitchResult = {
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
-export function usePitchDetector(): UsePitchDetectorReturn {
+export function usePitchDetector(
+  arcMotionValue?: MotionValue<number>
+): UsePitchDetectorReturn {
   const [micState, setMicState] = useState<MicState>('idle')
   const [result, setResult] = useState<PitchResult>(SILENT_RESULT)
 
@@ -73,6 +76,7 @@ export function usePitchDetector(): UsePitchDetectorReturn {
     smoothedFreqRef.current = null
     lastResultRef.current = { note: null, cents: 0 }
 
+    arcMotionValue?.set(0)
     setMicState((prev) => (prev === 'active' ? 'idle' : prev))
     startTransition(() => setResult(SILENT_RESULT))
   }
@@ -134,8 +138,9 @@ export function usePitchDetector(): UsePitchDetectorReturn {
 
       // Silence gate
       if (clarity < CLARITY_THRESHOLD || rawFreq < MIN_FREQ || rawFreq > MAX_FREQ) {
-        // Reset smoothing on silence so next note starts fresh
         smoothedFreqRef.current = null
+        arcMotionValue?.set(0)
+
         const last = lastResultRef.current
         if (last.note !== null || last.cents !== 0) {
           lastResultRef.current = { note: null, cents: 0 }
@@ -151,6 +156,9 @@ export function usePitchDetector(): UsePitchDetectorReturn {
       smoothedFreqRef.current = smoothed
 
       const { note, cents, inTune } = frequencyToNoteAndCents(smoothed)
+
+      // Update arc motion value on every frame — bypasses React render cycle
+      arcMotionValue?.set(cents)
 
       // Threshold-gated setState: only update when note changes or cents jumps > 1
       const last = lastResultRef.current

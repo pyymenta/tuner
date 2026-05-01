@@ -1,21 +1,11 @@
-import { useState } from 'react'
+import { useMotionValue } from 'framer-motion'
 import { MicPermissionGate } from './components/MicPermissionGate'
 import { TunerDisplay } from './components/TunerDisplay'
-import type { MicState, PitchResult } from './hooks/usePitchDetector'
-
-// Static result for visual testing (will be replaced by live hook in Task 07)
-const STATIC_RESULT: PitchResult = {
-  frequency: 440,
-  note: 'A',
-  cents: 0,
-  inTune: true,
-}
+import { usePitchDetector } from './hooks/usePitchDetector'
 
 function App() {
-  const [micState, setMicState] = useState<MicState>('idle')
-
-  const handleStart = () => setMicState('active')
-  const handleStop = () => setMicState('idle')
+  const arcMotionValue = useMotionValue(0)
+  const { result, micState, start, stop } = usePitchDetector(arcMotionValue)
 
   return (
     <div
@@ -32,11 +22,11 @@ function App() {
     >
       {micState === 'active' ? (
         <>
-          <TunerDisplay result={STATIC_RESULT} />
-          <MicPermissionGate micState={micState} onStart={handleStart} onStop={handleStop} />
+          <TunerDisplay result={result} arcMotionValue={arcMotionValue} />
+          <MicPermissionGate micState={micState} onStart={start} onStop={stop} />
         </>
       ) : (
-        <MicPermissionGate micState={micState} onStart={handleStart} onStop={handleStop} />
+        <MicPermissionGate micState={micState} onStart={start} onStop={stop} />
       )}
     </div>
   )

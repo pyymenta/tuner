@@ -31,6 +31,12 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* ─── Focus indicators (WCAG 2.1 AA) ───────────────────────────────────── */
+button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 /* ─── Reduced-motion kill-switch (belt-and-suspenders) ─────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *,

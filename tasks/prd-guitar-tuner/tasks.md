@@ -13,15 +13,15 @@ Pure client-side React + Vite SPA that listens to the device microphone, detects
 
 | # | Task | Status | File |
 |---|------|--------|------|
-| 01 | Project Scaffold | `pending` | [01_task.md](01_task.md) |
-| 02 | Pitch Math Utilities | `pending` | [02_task.md](02_task.md) |
-| 03 | Audio Detection Hook | `pending` | [03_task.md](03_task.md) |
-| 04 | Static UI Shell | `pending` | [04_task.md](04_task.md) |
-| 05 | Cents Arc Component | `pending` | [05_task.md](05_task.md) |
-| 06 | Animation & Motion | `pending` | [06_task.md](06_task.md) |
-| 07 | Live Audio Integration | `pending` | [07_task.md](07_task.md) |
-| 08 | Accessibility Pass | `pending` | [08_task.md](08_task.md) |
-| 09 | E2E Tests | `pending` | [09_task.md](09_task.md) |
+| 01 | Project Scaffold | `done` | [01_task.md](01_task.md) |
+| 02 | Pitch Math Utilities | `done` | [02_task.md](02_task.md) |
+| 03 | Audio Detection Hook | `done` | [03_task.md](03_task.md) |
+| 04 | Static UI Shell | `done` | [04_task.md](04_task.md) |
+| 05 | Cents Arc Component | `done` | [05_task.md](05_task.md) |
+| 06 | Animation & Motion | `done` | [06_task.md](06_task.md) |
+| 07 | Live Audio Integration | `done` | [07_task.md](07_task.md) |
+| 08 | Accessibility Pass | `done` | [08_task.md](08_task.md) |
+| 09 | E2E Tests | `done` | [09_task.md](09_task.md) |
 
 ## Dependency Order
 

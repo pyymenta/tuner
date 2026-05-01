@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { MicState } from '../hooks/usePitchDetector'
 
 interface MicPermissionGateProps {
@@ -6,24 +7,39 @@ interface MicPermissionGateProps {
   onStop: () => void
 }
 
+const buttonBase = {
+  minWidth: 44,
+  minHeight: 44,
+  touchAction: 'manipulation' as const,
+  border: 'none',
+  borderRadius: '9999px',
+  cursor: 'pointer',
+}
+
 export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGateProps) {
+  const errorRef = useRef<HTMLDivElement>(null)
+
+  // Move focus to error message so keyboard/screen-reader users are not stranded
+  useEffect(() => {
+    if (micState === 'denied' || micState === 'error') {
+      errorRef.current?.focus()
+    }
+  }, [micState])
+
   if (micState === 'idle') {
     return (
       <div className="flex flex-col items-center justify-center gap-4" style={{ flex: 1 }}>
         <button
           onClick={onStart}
+          aria-label="Start tuner"
+          aria-pressed={false}
           style={{
-            minWidth: 44,
-            minHeight: 44,
-            touchAction: 'manipulation',
+            ...buttonBase,
             background: 'var(--color-accent)',
             color: '#000',
-            border: 'none',
-            borderRadius: '9999px',
             padding: '12px 32px',
             fontSize: '1.1rem',
             fontWeight: 600,
-            cursor: 'pointer',
           }}
         >
           Start Tuner
@@ -55,6 +71,7 @@ export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGa
     return (
       <div className="flex flex-col items-center justify-center gap-6" style={{ flex: 1 }}>
         <div
+          ref={errorRef}
           role="alert"
           tabIndex={-1}
           style={{
@@ -72,17 +89,15 @@ export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGa
         </div>
         <button
           onClick={onStart}
+          aria-label="Start tuner"
+          aria-pressed={false}
           style={{
-            minWidth: 44,
-            minHeight: 44,
-            touchAction: 'manipulation',
+            ...buttonBase,
             background: 'transparent',
             color: 'var(--color-accent)',
             border: '1px solid var(--color-accent)',
-            borderRadius: '9999px',
             padding: '10px 28px',
             fontSize: '1rem',
-            cursor: 'pointer',
           }}
         >
           Try Again
@@ -91,22 +106,20 @@ export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGa
     )
   }
 
-  // micState === 'active': render a stop button below TunerDisplay
+  // micState === 'active': stop button
   return (
     <div className="flex justify-center" style={{ padding: '24px 0' }}>
       <button
         onClick={onStop}
+        aria-label="Stop tuner"
+        aria-pressed={true}
         style={{
-          minWidth: 44,
-          minHeight: 44,
-          touchAction: 'manipulation',
+          ...buttonBase,
           background: 'transparent',
           color: 'var(--color-text-muted)',
           border: '1px solid var(--color-text-muted)',
-          borderRadius: '9999px',
           padding: '8px 24px',
           fontSize: '0.9rem',
-          cursor: 'pointer',
         }}
       >
         Stop

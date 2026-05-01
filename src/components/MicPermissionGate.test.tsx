@@ -34,4 +34,38 @@ describe('MicPermissionGate', () => {
     await userEvent.click(screen.getByRole('button', { name: /start tuner/i }))
     expect(onStart).toHaveBeenCalledOnce()
   })
+
+  // ─── Task 08: ARIA attribute tests ──────────────────────────────────────────
+
+  it('idle state: start button has aria-label="Start tuner"', () => {
+    render(<MicPermissionGate micState="idle" onStart={noop} onStop={noop} />)
+    expect(screen.getByRole('button', { name: 'Start tuner' })).toBeInTheDocument()
+  })
+
+  it('idle state: start button has aria-pressed="false"', () => {
+    render(<MicPermissionGate micState="idle" onStart={noop} onStop={noop} />)
+    const btn = screen.getByRole('button', { name: 'Start tuner' })
+    expect(btn).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('active state: stop button has aria-label="Stop tuner"', () => {
+    render(<MicPermissionGate micState="active" onStart={noop} onStop={noop} />)
+    expect(screen.getByRole('button', { name: 'Stop tuner' })).toBeInTheDocument()
+  })
+
+  it('active state: stop button has aria-pressed="true"', () => {
+    render(<MicPermissionGate micState="active" onStart={noop} onStop={noop} />)
+    const btn = screen.getByRole('button', { name: 'Stop tuner' })
+    expect(btn).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('denied state: error container has role="alert"', () => {
+    render(<MicPermissionGate micState="denied" onStart={noop} onStop={noop} />)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+
+  it('error state: error container has role="alert"', () => {
+    render(<MicPermissionGate micState="error" onStart={noop} onStop={noop} />)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
 })
