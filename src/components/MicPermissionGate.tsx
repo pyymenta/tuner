@@ -32,7 +32,6 @@ export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGa
         <button
           onClick={onStart}
           aria-label="Start tuner"
-          aria-pressed={false}
           style={{
             ...buttonBase,
             background: 'var(--color-accent)',
@@ -53,7 +52,8 @@ export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGa
       <div className="flex flex-col items-center justify-center gap-4" style={{ flex: 1 }}>
         <div
           role="status"
-          aria-label="Requesting microphone permission"
+          aria-live="polite"
+          aria-atomic="true"
           style={{ color: 'var(--color-text-muted)', fontSize: '1rem' }}
         >
           Requesting microphone…
@@ -90,7 +90,6 @@ export function MicPermissionGate({ micState, onStart, onStop }: MicPermissionGa
         <button
           onClick={onStart}
           aria-label="Start tuner"
-          aria-pressed={false}
           style={{
             ...buttonBase,
             background: 'transparent',

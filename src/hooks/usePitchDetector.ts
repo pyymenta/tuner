@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, startTransition } from 'react'
+import { useState, useRef, useEffect, useCallback, startTransition } from 'react'
 import { PitchDetector } from 'pitchy'
 import { type MotionValue } from 'framer-motion'
 import { frequencyToNoteAndCents } from '../utils/pitchUtils'
@@ -58,7 +58,7 @@ export function usePitchDetector(
   // Stable RAF callback ref (avoids stale closures)
   const loopRef = useRef<() => void>(() => {})
 
-  const stop = () => {
+  const stop = useCallback(() => {
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current)
       rafIdRef.current = null
@@ -79,9 +79,9 @@ export function usePitchDetector(
     arcMotionValue?.set(0)
     setMicState((prev) => (prev === 'active' ? 'idle' : prev))
     startTransition(() => setResult(SILENT_RESULT))
-  }
+  }, [arcMotionValue])
 
-  const start = async (): Promise<void> => {
+  const start = useCallback(async (): Promise<void> => {
     setMicState(() => 'requesting')
 
     let stream: MediaStream
@@ -173,7 +173,7 @@ export function usePitchDetector(
     }
 
     rafIdRef.current = requestAnimationFrame(loopRef.current)
-  }
+  }, [arcMotionValue])
 
   // Cleanup on unmount
   useEffect(() => {

@@ -42,10 +42,10 @@ describe('MicPermissionGate', () => {
     expect(screen.getByRole('button', { name: 'Start tuner' })).toBeInTheDocument()
   })
 
-  it('idle state: start button has aria-pressed="false"', () => {
+  it('idle state: start button does not have aria-pressed (not a toggle)', () => {
     render(<MicPermissionGate micState="idle" onStart={noop} onStop={noop} />)
     const btn = screen.getByRole('button', { name: 'Start tuner' })
-    expect(btn).toHaveAttribute('aria-pressed', 'false')
+    expect(btn).not.toHaveAttribute('aria-pressed')
   })
 
   it('active state: stop button has aria-label="Stop tuner"', () => {

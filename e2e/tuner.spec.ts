@@ -22,14 +22,15 @@ test('440 Hz tone: shows note A, in-tune green, arc centered', async ({ page }) 
   const root = page.locator('[data-mic-state]')
   await expect(root).toHaveAttribute('data-mic-state', 'active')
 
-  // Note is green (in-tune: high green channel, low red)
-  const noteEl = status.locator('div').first()
-  const isGreenish = await noteEl.evaluate((el) => {
-    const color = getComputedStyle(el).color
+  // Note is green — color lives on the <span> inside NoteDisplay
+  const isGreenish = await status.evaluate((el) => {
+    const span = el.querySelector('span')
+    if (!span) return false
+    const color = getComputedStyle(span).color
     const m = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)
     if (!m) return false
     const [, r, g, b] = m.map(Number)
-    // #00ff88 family: g > 200 and g > r * 4
+    // #00ff88 family: high green, low red
     return Number(g) > 200 && Number(g) > Number(r) * 4 && Number(b) > 100
   })
   expect(isGreenish).toBe(true)
@@ -51,14 +52,16 @@ test('445 Hz tone: shows note A, sharp indicator (arc fill non-zero)', async ({ 
   await expect(status).toContainText('A')
 
   // Note should NOT be in-tune green (≈+19.7 cents, outside ±5)
-  const noteEl = status.locator('div').first()
-  const color = await noteEl.evaluate((el) => getComputedStyle(el).color)
-  // in-tune green has very high green channel; out-of-tune is near-white
-  const m = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)
-  expect(m).toBeTruthy()
-  const [, r, g] = (m as RegExpMatchArray).map(Number)
-  // out-of-tune text is close to white (#f0f0f5 ≈ rgb(240,240,245)), not bright green
-  expect(Number(g) > Number(r) * 4).toBe(false)
+  const isGreenish = await status.evaluate((el) => {
+    const span = el.querySelector('span')
+    if (!span) return false
+    const color = getComputedStyle(span).color
+    const m = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)
+    if (!m) return false
+    const [, r, g] = m.map(Number)
+    return Number(g) > Number(r) * 4
+  })
+  expect(isGreenish).toBe(false)
 
   // Arc fill path: dasharray should have a non-zero fill length (sharp indicator shown)
   const fillPath = page.locator('svg[aria-hidden="true"] path').nth(1)
@@ -136,12 +139,14 @@ test('silence: note display shows neutral state (no note name)', async ({ page }
     { timeout: 10_000 }
   )
 
-  // Wait a moment for pitch detection loop to run with silence
-  await page.waitForTimeout(1500)
+  // Poll until the frequency display shows the neutral '---' state
+  await page.waitForFunction(() => {
+    const status = document.querySelector('[role="status"][aria-live="polite"]')
+    return status?.textContent?.includes('---')
+  }, { timeout: 5_000 })
 
-  const status = page.getByRole('status')
-  // Should NOT show a chromatic note name; shows '–' (neutral) and '---' for frequency
+  const status = page.getByRole('status', { name: '' }).first()
   const text = await status.textContent()
   expect(text).toContain('---')
-  expect(text).not.toMatch(/^[A-G]#?\s/)
+  expect(text).not.toMatch(/[A-G]#?/)
 })

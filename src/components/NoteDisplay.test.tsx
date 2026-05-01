@@ -15,13 +15,14 @@ describe('NoteDisplay', () => {
 
   it('applies in-tune color when inTune is true', () => {
     const { container } = render(<NoteDisplay note="A" inTune={true} />)
-    const el = container.firstElementChild as HTMLElement
-    expect(el.style.color).toBe('var(--color-in-tune)')
+    // Color lives on the inner <span>, not the motion.div wrapper
+    const span = container.querySelector('span') as HTMLElement
+    expect(span.style.color).toBe('var(--color-in-tune)')
   })
 
   it('does not apply in-tune color when inTune is false', () => {
     const { container } = render(<NoteDisplay note="A" inTune={false} />)
-    const el = container.firstElementChild as HTMLElement
-    expect(el.style.color).not.toBe('var(--color-in-tune)')
+    const span = container.querySelector('span') as HTMLElement
+    expect(span.style.color).not.toBe('var(--color-in-tune)')
   })
 })

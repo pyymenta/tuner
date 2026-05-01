@@ -1,4 +1,4 @@
-import { memo, useEffect } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { motion, useAnimation, useReducedMotion } from 'framer-motion'
 
 interface NoteDisplayProps {
@@ -9,21 +9,19 @@ interface NoteDisplayProps {
 export const NoteDisplay = memo(function NoteDisplay({ note, inTune }: NoteDisplayProps) {
   const shouldReduceMotion = useReducedMotion()
   const controls = useAnimation()
+  const prevInTune = useRef(false)
 
-  // Trigger glow pulse once when inTune becomes true
+  // Fire pulse only on the false → true edge; let the animation complete naturally
   useEffect(() => {
-    if (inTune && !shouldReduceMotion) {
+    if (inTune && !prevInTune.current && !shouldReduceMotion) {
       controls.start({
         scale: [1, 1.06, 1],
         opacity: [1, 0.72, 1],
         transition: { duration: 0.25, ease: 'easeOut' },
       })
-    } else {
-      controls.stop()
     }
+    prevInTune.current = inTune
   }, [inTune, shouldReduceMotion, controls])
-
-  const color = inTune ? 'var(--color-in-tune)' : 'var(--color-text-primary)'
 
   return (
     <motion.div
@@ -33,12 +31,18 @@ export const NoteDisplay = memo(function NoteDisplay({ note, inTune }: NoteDispl
         fontSize: 'clamp(5rem, 20vw, 9rem)',
         fontWeight: 700,
         lineHeight: 1,
-        color,
-        transition: 'color 0.15s ease',
         minHeight: '1em',
       }}
     >
-      {note ?? '–'}
+      {/* Inner span owns the color so Framer Motion does not intercept it */}
+      <span
+        style={{
+          color: inTune ? 'var(--color-in-tune)' : 'var(--color-text-primary)',
+          transition: 'color 0.15s ease',
+        }}
+      >
+        {note ?? '–'}
+      </span>
     </motion.div>
   )
 })

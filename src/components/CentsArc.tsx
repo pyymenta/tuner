@@ -65,19 +65,22 @@ export const CentsArc = memo(function CentsArc({ centsMotionValue, inTune }: Cen
         opacity={0.3}
       />
 
-      {/* Animated fill arc: driven by spring-smoothed cents */}
-      <motion.path
-        d={PATH_D}
-        strokeWidth={5}
-        strokeLinecap="round"
-        fill="none"
-        animate={{ stroke: arcColor }}
-        transition={{ duration: 0.15 }}
-        style={{
-          strokeDashoffset,
-          strokeDasharray,
-        }}
-      />
+      {/* Animated group wrapper: transform-box fix for Safari coordinate drift */}
+      <g style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+        {/* Animated fill arc: driven by spring-smoothed cents */}
+        <motion.path
+          d={PATH_D}
+          strokeWidth={5}
+          strokeLinecap="round"
+          fill="none"
+          animate={{ stroke: arcColor }}
+          transition={{ duration: 0.15 }}
+          style={{
+            strokeDashoffset,
+            strokeDasharray,
+          }}
+        />
+      </g>
 
       {/* Center tick mark at 0 cents */}
       <line
@@ -89,9 +92,6 @@ export const CentsArc = memo(function CentsArc({ centsMotionValue, inTune }: Cen
         strokeWidth={2}
         opacity={0.6}
       />
-
-      {/* Animated group wrapper: transform-box fix for Safari */}
-      <g style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
     </svg>
   )
 })
