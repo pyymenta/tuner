@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Playwright
+.playwright-mcp/
+playwright-report/
+test-results/
+tuner-*.png
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
